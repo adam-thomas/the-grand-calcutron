@@ -2,6 +2,7 @@ import {action, observable, computed} from "mobx";
 
 import Task from "./task";
 import navigate from "../navigation/navigate";
+import { isBuffered } from "./api_mutation_buffer";
 
 
 export const INTERACTION_MODES = {
@@ -51,11 +52,18 @@ class TaskState {
     initialise(tasks) {
         // Fill out tasks_by_id first, so that all the tasks exist for when we're constructing
         // the full tree of parents and children.
-        this.tasks_by_id = {};
+        // Skip any existing task with a buffered change. This prevents reloads from overwriting
+        // changes in the middle of saving.
+        const new_tasks_by_id = {};
         for (let task_data of Object.values(tasks)) {
-            let task = new Task(task_data);
-            this.tasks_by_id[task.id] = task;
+            let task = this.tasks_by_id[task_data.id];
+            if (!task || !isBuffered(task)) {
+                task = new Task(task_data);
+            }
+            new_tasks_by_id[task.id] = task;
         }
+
+        this.tasks_by_id = new_tasks_by_id;
 
         // Then, fill out the parent-child relationships.
         // At this point, the `parent` that comes in from the database is just an ID; replace

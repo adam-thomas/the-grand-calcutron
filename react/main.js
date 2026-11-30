@@ -42,11 +42,10 @@ function loadTasks() {
 function startAutoReload() {
     loadTasks();
 
-    // TODO: Reinstate this, but a) don't undo whatever you just
-    //   did, b) show the loading state visibly in the UI.
-    // if (reloadTaskInterval === null) {
-    //     reloadTaskInterval = setInterval(loadTasks, 30 * 1000);
-    // }
+    // TODO: Show the loading state visibly in the UI.
+    if (reloadTaskInterval === null) {
+        reloadTaskInterval = setInterval(loadTasks, 30 * 1000);
+    }
 }
 
 

@@ -53,8 +53,6 @@ export default class Task {
     }
 
     save() {
-        console.log("running save")
-
         // Call the correct mutation - create, update, or delete - based on the to_create
         // and to_delete flags.
         if (this.to_create) {

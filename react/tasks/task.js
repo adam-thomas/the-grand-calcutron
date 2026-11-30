@@ -15,7 +15,7 @@ import { runInAction } from "mobx";
         super(props);
 
         this.state = {
-            is_new: this.props.task.text === "",
+            is_new: this.props.task.to_create,
         }
     }
 
@@ -74,9 +74,8 @@ import { runInAction } from "mobx";
     }
 
     handleCancelEditButton() {
-        // When a task has never been saved with nonempty contents, and the user closes
-        // the edit UI, delete the task. Otherwise, restore it to the contents it had
-        // before editing.
+        // When a task is being written for the first time, and the user closes the edit UI,
+        // delete the task. Otherwise, restore it to the contents it had before editing.
         if (this.state.is_new) {
             this.handleDelete();
         } else {
@@ -212,9 +211,7 @@ import { runInAction } from "mobx";
                 />
 
                 <div className="actions">
-                    {this.state.is_new || (
-                        <button className="cancel submit" onClick={this.handleCancelEditButton.bind(this)}>&#8634;</button>
-                    )}
+                    <button className="cancel submit" onClick={this.handleCancelEditButton.bind(this)}>&#8634;</button>
                     <button className="save submit" onClick={this.handleSaveEditButton.bind(this)}>&#10003;</button>
                 </div>
             </div>
