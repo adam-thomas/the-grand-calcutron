@@ -36,13 +36,13 @@ function loadTasks() {
 }
 
 
-// Start the automatic task reloading. It fires immediately, then once every two
-// minutes thereafter.
+// Start the automatic task reloading. It fires immediately, then once every 30 seconds
+// thereafter.
 // TODO: Improve performance on the loading request so this can be done more regularly.
+// TODO: Show the loading state visibly in the UI.
 function startAutoReload() {
     loadTasks();
 
-    // TODO: Show the loading state visibly in the UI.
     if (reloadTaskInterval === null) {
         reloadTaskInterval = setInterval(loadTasks, 30 * 1000);
     }

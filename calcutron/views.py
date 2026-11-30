@@ -72,7 +72,19 @@ class UserTasksMixin:
             saved_task.users.set([])
 
 
-class GetAllTasksView(UserTasksMixin, ListAPIView):
+class LoadTaskView(UserTasksMixin, ListAPIView):
+    """
+    Load a task, its immediate children, and *their* immediate children. If the
+    `include_parents` GET arg is included, load the tasks above the named one in the
+    hierarchy as well.
+
+    For each task, include an annotation that denotes whether it has children, so we can
+    show the arrow in the UI. The idea is to make navigation seamless by always loading
+    one step ahead of the user. Some navigation operations will necessitate a loading
+    hitch, but most should be smooth.
+
+    TODO: All of the above.
+    """
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
 
