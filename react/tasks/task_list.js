@@ -22,10 +22,6 @@ import SingleTask from "./task";
                 )}
 
                 {children.map((child) => {
-                    if (child.to_delete) {
-                        return;
-                    }
-
                     const is_active = taskState.columns.includes(child);
 
                     // Use the temporary ID generated for a newly-created task preferentially as

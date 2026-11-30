@@ -2,12 +2,12 @@ import { observer } from "mobx-react";
 import React from "react";
 import { ContextMenuTrigger } from "react-contextmenu";
 
-import actions from "../state_management/saved_actions";
 import navigate from "../navigation/navigate";
 import taskState, { INTERACTION_MODES } from "../state_management/state";
 import AutoSizeTextarea from "./textarea";
 import TaskDropzone from "./dropzone";
 import { isBuffered } from "../state_management/api_mutation_buffer";
+import { runInAction } from "mobx";
 
 
 @observer export default class SingleTask extends React.Component {
@@ -36,7 +36,7 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
     }
 
     handleDelete() {
-        actions.deleteTask(this.props.task);
+        taskState.deleteTask(this.props.task);
     }
 
     showEditMode() {
@@ -65,7 +65,9 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
         if (!text || text === "") {
             this.handleDelete();
         } else {
-            actions.setTaskText(this.props.task, text);
+            runInAction(() => {
+                this.props.task.text = text;
+            });
         }
 
         this.clearEditState();
@@ -78,7 +80,9 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
         if (this.state.is_new) {
             this.handleDelete();
         } else {
-            actions.setTaskText(this.props.task, taskState.interaction.data.previous_contents);
+            runInAction(() => {
+                this.props.task.text = taskState.interaction.data.previous_contents;
+            });
         }
 
         this.clearEditState();
@@ -90,7 +94,9 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
             ...taskState.interaction.data,
             edit_field_contents: text,
         });
-        actions.setTaskText(this.props.task, text);
+        runInAction(() => {
+            this.props.task.text = text;
+        });
     }
 
     handleEscEnter(event) {
@@ -106,7 +112,9 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
 
     toggleDone(event) {
         event.stopPropagation();
-        actions.setTaskDone(this.props.task, !this.props.task.done);
+        runInAction(() => {
+            this.props.task.done = !this.props.task.done;
+        })
     }
 
     parseTextForURLs(text) {

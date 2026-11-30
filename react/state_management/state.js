@@ -2,7 +2,6 @@ import {action, observable, computed} from "mobx";
 
 import Task from "./task";
 import navigate from "../navigation/navigate";
-import mutateTask from "./api_mutation_buffer";
 
 
 export const INTERACTION_MODES = {
@@ -263,8 +262,8 @@ class TaskState {
         task.to_delete = true;
 
         // Remove the deleted task from objects that reference it.
-        delete task.parent.children[task.id];
-        delete this.tasks_by_id[task.id];
+        delete task.parent.children[task.id || task.temporary_id];
+        delete this.tasks_by_id[task.id || task.temporary_id];
     }
 
 
@@ -283,22 +282,10 @@ class TaskState {
     }
 
 
-    @action.bound
-    setSortOrder(task, new_value, quiet=true) {
-        task.sort_order = new_value;
-
-        // TODO: Instead of manually synchronising here, use an autorun on tasks to automatically
-        // mirror them to the backend when they receive edits. Or, initiate all the below functions
-        // (setTaskParent, moveTaskBefore, etc) from saved_actions.js so there's a consistent point
-        // for making modifications.
-        mutateTask(task, "update", quiet);
-    }
-
-
     // Move a task into another parent, and set its sort_order to be at the end of that parent's
     // list of children.
     @action.bound
-    setTaskParent(task, target_parent, skip_save=false) {
+    setTaskParent(task, target_parent) {
         // If `task` is an ancestor of `target_parent`, do nothing - we don't want to move a task
         // inside itself.
         if (this.isAncestor(target_parent, task)) {
@@ -317,11 +304,6 @@ class TaskState {
         delete original_parent.children[task.id];
         target_parent.children[task.id] = task;
         task.parent = target_parent;
-
-        // Tell the API about the changes - both to the sort order and to the parent.
-        if (!skip_save) {
-            this.setSortOrder(task, max_sort_order + 1, false);
-        }
     }
 
 
@@ -348,7 +330,7 @@ class TaskState {
             // move the target and everything in between the two down by one.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order < task.sort_order && child.sort_order >= target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order + 1);
+                    child.sort_order = child.sort_order + 1;
                 }
             }
 
@@ -358,13 +340,13 @@ class TaskState {
             // Also decrement new_sort_order, so that the moved task comes in above target_task.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order > task.sort_order && child.sort_order < target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order - 1);
+                    child.sort_order = child.sort_order - 1;
                 }
             }
             new_sort_order--;
         }
 
-        this.setSortOrder(task, new_sort_order, false);
+        task.sort_order = new_sort_order;
     }
 
 
@@ -392,7 +374,7 @@ class TaskState {
             // Also increment new_sort_order, so that the moved task comes in below target_task.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order < task.sort_order && child.sort_order > target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order + 1);
+                    child.sort_order = child.sort_order + 1;
                 }
             }
             new_sort_order++;
@@ -402,12 +384,12 @@ class TaskState {
             // move the target and everything between the two up by one.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order > task.sort_order && child.sort_order <= target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order - 1);
+                    child.sort_order = child.sort_order - 1;
                 }
             }
         }
 
-        this.setSortOrder(task, new_sort_order, false);
+        task.sort_order = new_sort_order;
     }
 }
 
