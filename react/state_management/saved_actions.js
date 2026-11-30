@@ -14,14 +14,14 @@ import mutateTask from "./api_mutation_buffer";
 
 function addTask(text, parent) {
     const new_task = taskState.addTask(parent, { text });
-    mutateTask(new_task, "create");
+    // mutateTask(new_task, "create");
     return new_task;
 }
 
 
 function deleteTask(task) {
     taskState.deleteTask(task);
-    mutateTask(task, "delete");
+    // mutateTask(task, "delete");
 }
 
 
@@ -30,7 +30,7 @@ function setTaskText(task, text) {
         task.text = text;
     });
 
-    mutateTask(task, "update");
+    // mutateTask(task, "update");
 }
 
 
@@ -39,13 +39,13 @@ function setTaskDone(task, done) {
         task.done = done;
     });
 
-    mutateTask(task, "update");
+    // mutateTask(task, "update");
 }
 
 
 function moveTask(task, new_sort_order, new_parent=undefined) {
     taskState.setSortOrder(task, new_sort_order, new_parent);
-    mutateTask(task, "update");
+    // mutateTask(task, "update");
 }
 
 

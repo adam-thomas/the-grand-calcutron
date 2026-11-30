@@ -5,7 +5,6 @@ import actions from "../state_management/saved_actions";
 import navigate from "../navigation/navigate";
 import taskState, { INTERACTION_MODES } from "../state_management/state";
 import TaskList from "./task_list";
-import AutoSizeTextarea from "./textarea";
 
 
 @observer export default class PageColumn extends React.Component {
