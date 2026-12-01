@@ -2,6 +2,7 @@ import {action, observable, computed} from "mobx";
 
 import Task from "./task";
 import navigate from "../navigation/navigate";
+import api_requests from "./api_requests";
 import { isBuffered } from "./api_mutation_buffer";
 
 
@@ -49,11 +50,36 @@ class TaskState {
     
 
     @action.bound
-    initialise(tasks) {
-        // Fill out tasks_by_id first, so that all the tasks exist for when we're constructing
-        // the full tree of parents and children.
-        // Skip any existing task with a buffered change. This prevents reloads from overwriting
-        // changes in the middle of saving.
+    loadTasks(selected_task_id=null, include_ancestors=false) {
+        /**
+         * Poll the task data endpoint and return a Promise awaiting the results.
+         * Designed for use on page load, focus change, navigation, or auto-reload
+         * interval.
+         */
+        let url = (
+            selected_task_id
+            ? `/load_task/${selected_task_id}/`
+            : "/load_task/"
+        );
+
+        if (include_ancestors) {
+            url += "?include_ancestors=1";
+        }
+
+        return api_requests.get(url).then(this.applyLoadedTasks);
+    }
+
+
+    @action.bound
+    applyLoadedTasks(tasks) {
+        /**
+         * Accept a list of tasks from the API and add them to the current state.
+         * Tasks will be overwritten unless they have a buffered change, in which case
+         * they aren't modified.
+         * 
+         * TODO: Is there a good way to remove tasks that have been deleted in the
+         * database? Seems niche.
+         */
         const new_tasks_by_id = {};
         for (let task_data of Object.values(tasks)) {
             let task = this.tasks_by_id[task_data.id];
@@ -63,12 +89,11 @@ class TaskState {
             new_tasks_by_id[task.id] = task;
         }
 
-        this.tasks_by_id = new_tasks_by_id;
+        this.tasks_by_id = {...this.tasks_by_id, ...new_tasks_by_id};
 
-        // Then, fill out the parent-child relationships.
         // At this point, the `parent` that comes in from the database is just an ID; replace
-        // it with a proper pointer. Fill out each task's list of children as well.
-        for (let task of Object.values(this.tasks_by_id)) {
+        // it with a proper pointer. Update each task's list of children as well.
+        for (let task of Object.values(new_tasks_by_id)) {
             let parent_obj = (task._parent_id === null) ? this.root_task : this.tasks_by_id[task._parent_id];
 
             // For safety - e.g. for dealing with old data - don't explode when encountering
@@ -194,10 +219,13 @@ class TaskState {
     @action.bound
     switchToTaskId(task_id) {
         // If no tasks are currently loaded, precache the given task_id
-        // and switch to it after initialise().
+        // and switch to it after applyLoadedTasks().
         if (Object.keys(this.tasks_by_id).length === 0) {
             this.start_at_task_id = task_id;
-            return;
+
+            // Fire an API request to load data for the selected task, including
+            // its full hierarchy.
+            this.loadTasks(task_id, true);
         }
 
         // Ensure a valid task ID is represented as an integer, since it can come
@@ -222,6 +250,9 @@ class TaskState {
         // functionality.
         this.setInteraction(null);
         this.active_task = selected_task;
+
+        // Fire an API request to load data for the selected task.
+        this.loadTasks(task_id);
     }
 
 

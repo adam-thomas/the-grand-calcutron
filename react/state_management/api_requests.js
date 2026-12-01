@@ -87,10 +87,30 @@ function remove(url, data) {
     return _run_fetch(url, "DELETE", data);
 }
 
+function loadTasks(selected_task_id=null, include_ancestors=false) {
+    /**
+     * Poll the task data endpoint and return a Promise awaiting the results.
+     * Designed for use on page load, focus change, navigation, or auto-reload
+     * interval.
+     */
+    let url = (
+        selected_task_id
+        ? `/load_task/${selected_task_id}/`
+        : "/load_task/"
+    );
+
+    if (include_ancestors) {
+        url += "?include_ancestors=1";
+    }
+
+    return get(url);
+}
+
 
 export default {
     get,
     post,
     patch,
     delete: remove,
+    loadTasks,
 }

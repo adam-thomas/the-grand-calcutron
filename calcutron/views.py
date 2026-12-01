@@ -1,5 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import F
+from django.db.models import Q
+from django.db.models.expressions import RawSQL
 from django.http import JsonResponse
 from django.views.generic import TemplateView, View
 from rest_framework.generics import CreateAPIView, ListAPIView, RetrieveDestroyAPIView, UpdateAPIView
@@ -76,7 +77,8 @@ class LoadTaskView(UserTasksMixin, ListAPIView):
     """
     Load a task, its immediate children, and *their* immediate children. If the
     `include_parents` GET arg is included, load the tasks above the named one in the
-    hierarchy as well.
+    hierarchy as well. The `pk` kwarg can be a task ID, or `None` to load (children of)
+    the root task.
 
     For each task, include an annotation that denotes whether it has children, so we can
     show the arrow in the UI. The idea is to make navigation seamless by always loading
@@ -86,7 +88,55 @@ class LoadTaskView(UserTasksMixin, ListAPIView):
     TODO: All of the above.
     """
     def list(self, request, *args, **kwargs):
-        queryset = self.filter_queryset(self.get_queryset())
+        include_ancestors = bool(request.GET.get("include_ancestors", False))
+        task_id = self.kwargs.get("pk", None)
+
+        # Retrieve all tasks this user is allowed access to.
+        all_tasks = self.filter_queryset(self.get_queryset())
+
+        # For a None task_id, the queryset we need is anything at the root or a child
+        # of one of those.
+        if task_id is None:
+            queryset = all_tasks.filter(
+                Q(parent__isnull=True) | Q(parent__parent__isnull=True)
+            )
+
+        elif not include_ancestors:
+            queryset = all_tasks.filter(
+                Q(id=task_id) | Q(parent__id=task_id) | Q(parent__parent__id=task_id)
+            )
+
+        else:
+            # Get the selected task's immediate children.
+            immediate_children = all_tasks.filter(parent_id=task_id)
+
+            # Get the task itself and all its parents, using raw SQL to avoid running
+            # multiple database queries recursively.
+            # Thanks to https://stackoverflow.com/a/39933958 and
+            # https://stackoverflow.com/a/48300305
+            ancestors = all_tasks.filter(id__in=RawSQL("""
+                WITH RECURSIVE ancestors(id, parent_id) AS (
+                    SELECT id, parent_id 
+                    FROM calcutron_task
+                    WHERE id = %s
+                UNION ALL
+                    SELECT ct.id, ct.parent_id
+                    FROM calcutron_task AS ct, ancestors AS t
+                    WHERE ct.id = t.parent_id
+                )
+                SELECT id FROM ancestors
+            """, params=[task_id]))
+
+            # Assemble into the queryset:
+            #  * All immediate children and ancestors.
+            #  * All children of an immediate child or an ancestor.
+            #  * All children of the root (parent is None).
+            all_descendants = all_tasks.filter(
+                Q(parent__in=immediate_children) |
+                Q(parent__in=ancestors) |
+                Q(parent__isnull=True)
+            )
+            queryset = (immediate_children | ancestors | all_descendants).distinct()
 
         # Bypass the normal DRF serializer, because they're very slow on large lists.
         data = queryset.values(*TASK_API_FIELDS)

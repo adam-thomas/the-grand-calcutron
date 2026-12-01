@@ -17,3 +17,6 @@ __pycache__
 
 # Generated JS files
 calcutron/static/js/react.js
+
+# Collected static files
+staticfiles/
