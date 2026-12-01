@@ -24,7 +24,11 @@ function saveScreenWidth() {
 
 // Start the automatic task reloading. It fires once every 30 seconds.
 // TODO: Show the loading state visibly in the UI.
-function startAutoReload() {
+function startAutoReload(run_immediately) {
+    if (run_immediately) {
+        taskState.loadTasks(taskState.active_task.id, true);
+    }
+
     if (reloadTaskInterval) {
         return;
     }
@@ -69,10 +73,10 @@ function initialise() {
     // Reload the current task automatically while the page is focused.
     // Loading the starting task is done via the React Router navigation action
     // (which calls taskState.switchToTaskId).
-    startAutoReload();
+    startAutoReload(false);
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-            startAutoReload();
+            startAutoReload(true);
         } else {
             stopAutoReload();
         }
