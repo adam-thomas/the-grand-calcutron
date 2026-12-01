@@ -87,9 +87,8 @@ class TaskState {
                 task = new Task(task_data);
             }
             new_tasks_by_id[task.id] = task;
+            this.tasks_by_id[task.id] = task;
         }
-
-        this.tasks_by_id = {...this.tasks_by_id, ...new_tasks_by_id};
 
         // Ensure parent-child relationships are consistent across the full set of tasks.
         // At this point, the `parent` that comes in from the database is just an ID; replace
