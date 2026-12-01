@@ -91,9 +91,15 @@ class TaskState {
 
         this.tasks_by_id = {...this.tasks_by_id, ...new_tasks_by_id};
 
+        // Ensure parent-child relationships are consistent across the full set of tasks.
         // At this point, the `parent` that comes in from the database is just an ID; replace
         // it with a proper pointer. Update each task's list of children as well.
-        for (let task of Object.values(new_tasks_by_id)) {
+        for (let task of Object.values(this.tasks_by_id)) {
+            // Skip tasks that haven't been updated or had their parent updated.
+            if (new_tasks_by_id[task.id] === undefined && new_tasks_by_id[task._parent_id] === undefined) {
+                continue;
+            }
+            
             let parent_obj = (task._parent_id === null) ? this.root_task : this.tasks_by_id[task._parent_id];
 
             // For safety - e.g. for dealing with old data - don't explode when encountering
@@ -106,9 +112,6 @@ class TaskState {
             // Connect the task to its parent.
             task.parent = parent_obj;
             parent_obj.children[task.id] = task;
-
-            // Unset the cached _parent_id for consistency.
-            task._parent_id = null;
         }
 
         // If a starting task ID was precached, and we have that task available, switch to it now.

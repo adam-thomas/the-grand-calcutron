@@ -31,6 +31,7 @@ export default class Task {
 
         if (parent) {
             this.parent = parent;
+            this._parent_id = parent.id;
         } else {
             this._parent_id = parent_id;
         }
@@ -47,7 +48,6 @@ export default class Task {
                 this.sort_order,
                 this.done,
                 this.to_delete,
-                this.parent ? this.parent.id : this._parent_id,
             ]
         }, this.save.bind(this));
     }
