@@ -43,10 +43,6 @@ class TaskState {
     // This can be used for direct lookup.
     @observable tasks_by_id = {};
 
-    // An indicator of whether an API request is in flight.
-    // Used to show a loading spinner.
-    @observable ongoing_request_count = 0;
-
     // A "cached" task ID, which can be set pre-initialisation. When initialise() is called,
     // if this task ID matches a retrieved task, set that to be the active task; otherwise,
     // do nothing. After the first initialise(), this is reset to null, and has no effect.
