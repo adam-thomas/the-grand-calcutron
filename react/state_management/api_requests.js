@@ -1,3 +1,5 @@
+import { runInAction } from "mobx";
+
 import taskState from "./state";
 
 
@@ -22,6 +24,11 @@ function _run_fetch(url, method, data=null) {
     if (data) {
         options.body = JSON.stringify(data);
     }
+    
+    // Increment the ongoing_request_count to show a spinner on-screen.
+    runInAction(() => {
+        taskState.ongoing_request_count += 1;
+    })
 
     return fetch(url, options).then(
         (response) => {
@@ -68,6 +75,20 @@ function _run_fetch(url, method, data=null) {
             alert(error);
             throw error;
         },
+    ).then(
+        // After a successful or failed request, decrement the ongoing_request_count again.
+        (json_data) => {
+            runInAction(() => {
+                taskState.ongoing_request_count -= 1;
+            });
+            return json_data;
+        },
+        (error) => {
+            runInAction(() => {
+                taskState.ongoing_request_count -= 1;
+            });
+            throw error;
+        }
     );
 }
 

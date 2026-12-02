@@ -1,5 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
+from django.db.models.aggregates import Count
 from django.db.models.expressions import RawSQL
 from django.http import JsonResponse
 from django.views.generic import TemplateView, View
@@ -138,8 +139,13 @@ class LoadTaskView(UserTasksMixin, ListAPIView):
             )
             queryset = (immediate_children | ancestors | all_descendants).distinct()
 
+        # Add on an annotation field with the number of children on a task.
+        # This is used on the frontend to display the "has children" UI arrow
+        # when the children haven't actually been loaded yet.
+        queryset = queryset.annotate(num_children=Count("children"))
+
         # Bypass the normal DRF serializer, because they're very slow on large lists.
-        data = queryset.values(*TASK_API_FIELDS)
+        data = queryset.values("num_children", *TASK_API_FIELDS)
 
         return Response(data)
 

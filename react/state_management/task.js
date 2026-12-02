@@ -9,6 +9,11 @@ export default class Task {
     @observable children = {};
     @observable done = false;
 
+    // Store the count of the task's children according to the backend. This is returned from the
+    // load_task/ endpoint in order to correctly display tasks whose children haven't been loaded
+    // yet. It's never recalculated by the frontend.
+    @observable num_children = 0;
+
     @observable to_create = false;
     @observable to_delete = false;
 
@@ -23,9 +28,10 @@ export default class Task {
     // Use a temporary ID while the task doesn't exist in the backend.
     temporary_id = null;
 
-    constructor({ text="", sort_order=undefined, done=false, id=null, parent_id=null, parent=null }) {
+    constructor({ text="", sort_order=undefined, num_children=0, done=false, id=null, parent_id=null, parent=null }) {
         this.text = text;
         this.sort_order = sort_order;
+        this.num_children = num_children;
         this.done = done;
         this.id = id;
 

@@ -166,6 +166,13 @@ import { runInAction } from "mobx";
     }
 
     renderTaskText() {
+        // Show a caret indicating that this task has children if we have any *or* if the backend
+        // supplied a nonzero num_children when the task was last loaded.
+        const show_children_caret = (
+            Object.keys(this.props.task.children).length > 0 ||
+            this.props.task.num_children > 0
+        );
+
         return (
             <ContextMenuTrigger
                 id="task-context-menu"
@@ -191,7 +198,7 @@ import { runInAction } from "mobx";
 
                 <span className="task-text">{this.parseTextForURLs(this.props.task.text)}</span>
 
-                {Object.keys(this.props.task.children).length > 0 &&
+                {show_children_caret &&
                     <div className="caret-wrapper">
                         <div className="caret" />
                     </div>

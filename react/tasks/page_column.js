@@ -50,6 +50,15 @@ import TaskList from "./task_list";
                     <div key="heading" className="heading">
                         {this.props.task.text || "All Tasks"}
                     </div>
+
+                    {/* When the system needs to load missing children for a selected task, show a spinner. */}
+                    {(
+                        task === taskState.active_task &&
+                        taskState.ongoing_request_count > 0 &&
+                        task.num_children !== Object.keys(task.children).length
+                    ) && (
+                        <div key="spinner" className="loading-spinner"></div>
+                    )}
                 </div>
 
                 <div key="children" ref={this.children_container_ref} className="child-task-list-wrapper">

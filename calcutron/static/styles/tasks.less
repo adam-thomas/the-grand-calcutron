@@ -133,6 +133,22 @@
                     .font-face-title();
                     .font-size-large();
                 }
+
+                .loading-spinner {
+                    width: 30px;
+                    height: 30px;
+                    flex: 0 0 auto;
+
+                    border-radius: 50%;
+                    border: 3px solid @text-button;
+                    border-top: none;
+                    animation: spin 2s linear infinite;
+
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                }
             }
 
             .child-task-list-wrapper {

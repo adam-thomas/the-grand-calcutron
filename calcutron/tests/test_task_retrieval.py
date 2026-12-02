@@ -7,7 +7,7 @@ class TestTaskSerialisation(TaskTestCase):
     def test_serializer_matching(self):
         """
         Check that the list view's output matches how the Task serializer
-        renders data.
+        renders data, plus a "num_children" annotation field.
         """
         parent = self.create_task("parent", users=[self.user_1])
         self.create_task("child", parent=parent)
@@ -19,7 +19,17 @@ class TestTaskSerialisation(TaskTestCase):
 
         serializer_data = TaskSerializer(list(Task.objects.all()), many=True).data
 
-        self.assertCountEqual(list_view_data, serializer_data)
+        expected_num_children = {
+            "parent": 1,
+            "child": 0,
+        }
+
+        for i, entry in enumerate(list_view_data):
+            num_children = expected_num_children[entry["text"]]
+            self.assertCountEqual(
+                entry,
+                {**serializer_data[i], "num_children": num_children},
+            )
 
 
 class TestTaskLoading(TaskTestCase):
