@@ -31,6 +31,15 @@ class TestTaskSerialisation(TaskTestCase):
                 {**serializer_data[i], "num_children": num_children},
             )
 
+    def test_task_id_validation(self):
+        """
+        Ensure a request with a non-integer task ID fails, for safety.
+        """
+        self.create_task("parent", users=[self.user_1])
+        self.client.force_login(self.user_1)
+        response = self.client.get("/load_task/dodgy_sql/?include_ancestors=1")
+        self.assertEqual(response.status_code, 404)
+
 
 class TestTaskLoading(TaskTestCase):
     @classmethod
