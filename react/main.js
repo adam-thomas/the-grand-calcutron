@@ -5,7 +5,6 @@ import $ from "jquery";
 import React from "react";
 import ReactDOM from "react-dom";
 
-import api_requests from "./state_management/api_requests";
 import taskState from "./state_management/state";
 import {BaseRoutedApp} from "./navigation/router";
 
@@ -23,30 +22,21 @@ function saveScreenWidth() {
 }
 
 
-// Poll the task data endpoint and update the taskState accordingly.
-// This also functions as a health check, since if the user isn't logged in,
-// the ensuing 401 response will cause a redirect to the login page as per
-// the handling in api_requests.js.
-function loadTasks() {
-    return api_requests.get("/get_tasks/").then(
-        (return_data) => {
-            taskState.initialise(return_data);
-        }
+// Start the automatic task reloading. It fires once every 30 seconds.
+// TODO: Show the loading state visibly in the UI.
+function startAutoReload(run_immediately) {
+    if (run_immediately) {
+        taskState.loadTasks(taskState.active_task.id, true);
+    }
+
+    if (reloadTaskInterval) {
+        return;
+    }
+
+    reloadTaskInterval = setInterval(
+        () => taskState.loadTasks(taskState.active_task.id, true),
+        30 * 1000
     );
-}
-
-
-// Start the automatic task reloading. It fires immediately, then once every two
-// minutes thereafter.
-// TODO: Improve performance on the loading request so this can be done more regularly.
-function startAutoReload() {
-    loadTasks();
-
-    // TODO: Reinstate this, but a) don't undo whatever you just
-    //   did, b) show the loading state visibly in the UI.
-    // if (reloadTaskInterval === null) {
-    //     reloadTaskInterval = setInterval(loadTasks, 30 * 1000);
-    // }
 }
 
 
@@ -80,11 +70,13 @@ function initialise() {
     // Reinitialise the UI if the window is resized.
     $(window).resize(saveScreenWidth);
 
-    // Start loading the tasks, and reload them automatically while the page is focused.
-    startAutoReload();
+    // Reload the current task automatically while the page is focused.
+    // Loading the starting task is done via the React Router navigation action
+    // (which calls taskState.switchToTaskId).
+    startAutoReload(false);
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-            startAutoReload();
+            startAutoReload(true);
         } else {
             stopAutoReload();
         }

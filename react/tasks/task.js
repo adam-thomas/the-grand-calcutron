@@ -2,12 +2,12 @@ import { observer } from "mobx-react";
 import React from "react";
 import { ContextMenuTrigger } from "react-contextmenu";
 
-import actions from "../state_management/saved_actions";
 import navigate from "../navigation/navigate";
 import taskState, { INTERACTION_MODES } from "../state_management/state";
 import AutoSizeTextarea from "./textarea";
 import TaskDropzone from "./dropzone";
 import { isBuffered } from "../state_management/api_mutation_buffer";
+import { runInAction } from "mobx";
 
 
 @observer export default class SingleTask extends React.Component {
@@ -15,7 +15,7 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
         super(props);
 
         this.state = {
-            is_new: this.props.task.text === "",
+            is_new: this.props.task.to_create,
         }
     }
 
@@ -36,7 +36,7 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
     }
 
     handleDelete() {
-        actions.deleteTask(this.props.task);
+        taskState.deleteTask(this.props.task);
     }
 
     showEditMode() {
@@ -65,20 +65,23 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
         if (!text || text === "") {
             this.handleDelete();
         } else {
-            actions.setTaskText(this.props.task, text);
+            runInAction(() => {
+                this.props.task.text = text;
+            });
         }
 
         this.clearEditState();
     }
 
     handleCancelEditButton() {
-        // When a task has never been saved with nonempty contents, and the user closes
-        // the edit UI, delete the task. Otherwise, restore it to the contents it had
-        // before editing.
+        // When a task is being written for the first time, and the user closes the edit UI,
+        // delete the task. Otherwise, restore it to the contents it had before editing.
         if (this.state.is_new) {
             this.handleDelete();
         } else {
-            actions.setTaskText(this.props.task, taskState.interaction.data.previous_contents);
+            runInAction(() => {
+                this.props.task.text = taskState.interaction.data.previous_contents;
+            });
         }
 
         this.clearEditState();
@@ -90,7 +93,9 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
             ...taskState.interaction.data,
             edit_field_contents: text,
         });
-        actions.setTaskText(this.props.task, text);
+        runInAction(() => {
+            this.props.task.text = text;
+        });
     }
 
     handleEscEnter(event) {
@@ -106,7 +111,9 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
 
     toggleDone(event) {
         event.stopPropagation();
-        actions.setTaskDone(this.props.task, !this.props.task.done);
+        runInAction(() => {
+            this.props.task.done = !this.props.task.done;
+        })
     }
 
     parseTextForURLs(text) {
@@ -159,6 +166,13 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
     }
 
     renderTaskText() {
+        // Show a caret indicating that this task has children if we have any *or* if the backend
+        // supplied a nonzero num_children when the task was last loaded.
+        const show_children_caret = (
+            Object.keys(this.props.task.children).length > 0 ||
+            this.props.task.children_to_load !== null
+        );
+
         return (
             <ContextMenuTrigger
                 id="task-context-menu"
@@ -184,7 +198,7 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
 
                 <span className="task-text">{this.parseTextForURLs(this.props.task.text)}</span>
 
-                {Object.keys(this.props.task.children).length > 0 &&
+                {show_children_caret &&
                     <div className="caret-wrapper">
                         <div className="caret" />
                     </div>
@@ -204,9 +218,7 @@ import { isBuffered } from "../state_management/api_mutation_buffer";
                 />
 
                 <div className="actions">
-                    {this.state.is_new || (
-                        <button className="cancel submit" onClick={this.handleCancelEditButton.bind(this)}>&#8634;</button>
-                    )}
+                    <button className="cancel submit" onClick={this.handleCancelEditButton.bind(this)}>&#8634;</button>
                     <button className="save submit" onClick={this.handleSaveEditButton.bind(this)}>&#10003;</button>
                 </div>
             </div>

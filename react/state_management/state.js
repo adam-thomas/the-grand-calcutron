@@ -2,7 +2,8 @@ import {action, observable, computed} from "mobx";
 
 import Task from "./task";
 import navigate from "../navigation/navigate";
-import mutateTask from "./api_mutation_buffer";
+import api_requests from "./api_requests";
+import { isBuffered } from "./api_mutation_buffer";
 
 
 export const INTERACTION_MODES = {
@@ -49,19 +50,55 @@ class TaskState {
     
 
     @action.bound
-    initialise(tasks) {
-        // Fill out tasks_by_id first, so that all the tasks exist for when we're constructing
-        // the full tree of parents and children.
-        this.tasks_by_id = {};
+    loadTasks(selected_task_id=null, include_ancestors=false) {
+        /**
+         * Poll the task data endpoint and load the results.
+         * Designed for use on page load, focus change, navigation, or auto-reload
+         * interval.
+         */
+        let url = (
+            selected_task_id
+            ? `/load_task/${selected_task_id}/`
+            : "/load_task/"
+        );
+
+        if (include_ancestors) {
+            url += "?include_ancestors=1";
+        }
+
+        return api_requests.get(url).then(this.applyLoadedTasks);
+    }
+
+
+    @action.bound
+    applyLoadedTasks(tasks) {
+        /**
+         * Accept a list of tasks from the API and add them to the current state.
+         * Tasks will be overwritten unless they have a buffered change, in which case
+         * they aren't modified.
+         * 
+         * TODO: Is there a good way to remove tasks that have been deleted in the
+         * database? Seems niche.
+         */
+        const new_tasks_by_id = {};
         for (let task_data of Object.values(tasks)) {
-            let task = new Task(task_data);
+            let task = this.tasks_by_id[task_data.id];
+            if (!task || !isBuffered(task)) {
+                task = new Task(task_data);
+            }
+            new_tasks_by_id[task.id] = task;
             this.tasks_by_id[task.id] = task;
         }
 
-        // Then, fill out the parent-child relationships.
+        // Ensure parent-child relationships are consistent across the full set of tasks.
         // At this point, the `parent` that comes in from the database is just an ID; replace
-        // it with a proper pointer. Fill out each task's list of children as well.
+        // it with a proper pointer. Update each task's list of children as well.
         for (let task of Object.values(this.tasks_by_id)) {
+            // Skip tasks that haven't been updated or had their parent updated.
+            if (new_tasks_by_id[task.id] === undefined && new_tasks_by_id[task._parent_id] === undefined) {
+                continue;
+            }
+            
             let parent_obj = (task._parent_id === null) ? this.root_task : this.tasks_by_id[task._parent_id];
 
             // For safety - e.g. for dealing with old data - don't explode when encountering
@@ -74,9 +111,13 @@ class TaskState {
             // Connect the task to its parent.
             task.parent = parent_obj;
             parent_obj.children[task.id] = task;
+            parent_obj.children_to_load = null;
 
-            // Unset the cached _parent_id for consistency.
-            task._parent_id = null;
+            // If this task happens to be the selected one, update our active_task pointer
+            // to match the new object.
+            if (task.id === this.active_task.id) {
+                this.active_task = task;
+            }
         }
 
         // If a starting task ID was precached, and we have that task available, switch to it now.
@@ -186,30 +227,41 @@ class TaskState {
     // Look up the given task ID, and activate it if it's available.
     @action.bound
     switchToTaskId(task_id) {
-        // If the task ID is undefined, select the root.
-        if (task_id === undefined || task_id === null) {
-            this.active_task = this.root_task;
-            return;
-        }
-
         // If no tasks are currently loaded, precache the given task_id
-        // and switch to it after initialise().
+        // and switch to it after applyLoadedTasks().
         if (Object.keys(this.tasks_by_id).length === 0) {
             this.start_at_task_id = task_id;
-            return;
+
+            // Fire an API request to load data for the selected task, including
+            // its full hierarchy.
+            this.loadTasks(task_id, true);
         }
 
-        task_id = parseInt(task_id);
-        const selected_task = this.tasks_by_id[task_id];
+        // Ensure a valid task ID is represented as an integer, since it can come
+        // from the page URL as a string. Undefined or null ids point to the root.
+        if (task_id !== undefined && task_id !== null) {
+            task_id = parseInt(task_id);
+        }
 
-        // If this task ID does not exist, return to the root task.
-        if (!selected_task) {
-            this.active_task = this.root_task;
+        // Fall back to the root for nonexistent IDs. This also correctly accounts
+        // for ids of null or undefined.
+        const selected_task = this.tasks_by_id[task_id] || this.root_task;
+
+        // Safety check: If this task is *already* selected, do nothing.
+        // This avoids spurious interaction clearing.
+        if (this.active_task && selected_task === this.active_task) {
             return;
         }
 
         // Otherwise, activate the new task.
+        // Clean up any editing state, so we don't end up with hidden
+        // open editors or drag operations blocking up the visible
+        // functionality.
+        this.setInteraction(null);
         this.active_task = selected_task;
+
+        // Fire an API request to load data for the selected task.
+        this.loadTasks(task_id);
     }
 
 
@@ -227,12 +279,15 @@ class TaskState {
 
     @action.bound
     setRealId(task, id, sort_order) {
-        // After creating a task with a fake ID, use this method to set the actual
-        // id used in the database and clear out the old data.
-        // Leave the temporary_id in place; it's used as a key for the React component
-        // that holds the task entry. Removing it can disrupt the user's editing flow.
-        // Update the task's sort_order value as well, since that's generated by
-        // django-orderable in the backend.
+        /**
+         * After creating a task with a fake ID, use this method to set the actual
+         * id used in the database and clear out the old data.
+         * 
+         * Leave the temporary_id in place; it's used as a key for the React component
+         * that holds the task entry. Removing it can disrupt the user's editing flow.
+         * Update the task's sort_order value as well, since that's generated by
+         * django-orderable in the backend.
+         */ 
         delete task.parent.children[task.temporary_id];
         delete this.tasks_by_id[task.temporary_id];
 
@@ -255,8 +310,8 @@ class TaskState {
         task.to_delete = true;
 
         // Remove the deleted task from objects that reference it.
-        delete task.parent.children[task.id];
-        delete this.tasks_by_id[task.id];
+        delete task.parent.children[task.id || task.temporary_id];
+        delete this.tasks_by_id[task.id || task.temporary_id];
     }
 
 
@@ -275,22 +330,10 @@ class TaskState {
     }
 
 
-    @action.bound
-    setSortOrder(task, new_value, quiet=true) {
-        task.sort_order = new_value;
-
-        // TODO: Instead of manually synchronising here, use an autorun on tasks to automatically
-        // mirror them to the backend when they receive edits. Or, initiate all the below functions
-        // (setTaskParent, moveTaskBefore, etc) from saved_actions.js so there's a consistent point
-        // for making modifications.
-        mutateTask(task, "update", quiet);
-    }
-
-
     // Move a task into another parent, and set its sort_order to be at the end of that parent's
     // list of children.
     @action.bound
-    setTaskParent(task, target_parent, skip_save=false) {
+    setTaskParent(task, target_parent) {
         // If `task` is an ancestor of `target_parent`, do nothing - we don't want to move a task
         // inside itself.
         if (this.isAncestor(target_parent, task)) {
@@ -309,11 +352,6 @@ class TaskState {
         delete original_parent.children[task.id];
         target_parent.children[task.id] = task;
         task.parent = target_parent;
-
-        // Tell the API about the changes - both to the sort order and to the parent.
-        if (!skip_save) {
-            this.setSortOrder(task, max_sort_order + 1, false);
-        }
     }
 
 
@@ -340,7 +378,7 @@ class TaskState {
             // move the target and everything in between the two down by one.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order < task.sort_order && child.sort_order >= target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order + 1);
+                    child.sort_order = child.sort_order + 1;
                 }
             }
 
@@ -350,13 +388,13 @@ class TaskState {
             // Also decrement new_sort_order, so that the moved task comes in above target_task.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order > task.sort_order && child.sort_order < target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order - 1);
+                    child.sort_order = child.sort_order - 1;
                 }
             }
             new_sort_order--;
         }
 
-        this.setSortOrder(task, new_sort_order, false);
+        task.sort_order = new_sort_order;
     }
 
 
@@ -384,7 +422,7 @@ class TaskState {
             // Also increment new_sort_order, so that the moved task comes in below target_task.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order < task.sort_order && child.sort_order > target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order + 1);
+                    child.sort_order = child.sort_order + 1;
                 }
             }
             new_sort_order++;
@@ -394,12 +432,12 @@ class TaskState {
             // move the target and everything between the two up by one.
             for (let child of Object.values(target_parent.children)) {
                 if (child.sort_order > task.sort_order && child.sort_order <= target_task.sort_order) {
-                    this.setSortOrder(child, child.sort_order - 1);
+                    child.sort_order = child.sort_order - 1;
                 }
             }
         }
 
-        this.setSortOrder(task, new_sort_order, false);
+        task.sort_order = new_sort_order;
     }
 }
 

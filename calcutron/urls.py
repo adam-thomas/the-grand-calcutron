@@ -13,7 +13,8 @@ urlpatterns = [
     path("accounts/", include("django.contrib.auth.urls")),
 
     path("health_check/", views.LoginHealthCheck.as_view(), name="health_check"),
-    path("get_tasks/", views.GetAllTasksView.as_view(), name="get_tasks"),
+    path("load_task/", views.LoadTaskView.as_view(), name="load_task"),
+    path("load_task/<int:pk>/", views.LoadTaskView.as_view(), name="load_task"),
     path("new/", views.CreateTaskView.as_view(), name="new"),
     path("task/<int:pk>/", views.GetDeleteTaskView.as_view(), name="get_delete"),
     path("edit/", views.BulkEditTaskView.as_view(), name="edit"),

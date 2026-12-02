@@ -22,7 +22,7 @@ function _run_fetch(url, method, data=null) {
     if (data) {
         options.body = JSON.stringify(data);
     }
-
+    
     return fetch(url, options).then(
         (response) => {
             // Check for specific failure status codes that need actioning - if the user is logged
