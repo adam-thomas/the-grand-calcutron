@@ -85,8 +85,6 @@ class LoadTaskView(UserTasksMixin, ListAPIView):
     show the arrow in the UI. The idea is to make navigation seamless by always loading
     one step ahead of the user. Some navigation operations will necessitate a loading
     hitch, but most should be smooth.
-
-    TODO: All of the above.
     """
     def list(self, request, *args, **kwargs):
         include_ancestors = bool(request.GET.get("include_ancestors", False))
@@ -114,7 +112,7 @@ class LoadTaskView(UserTasksMixin, ListAPIView):
             # Get the task itself and all its parents, using raw SQL to avoid running
             # multiple database queries recursively.
             # Thanks to https://stackoverflow.com/a/39933958 and
-            # https://stackoverflow.com/a/48300305
+            # https://stackoverflow.com/a/48300305.
             ancestors = all_tasks.filter(id__in=RawSQL("""
                 WITH RECURSIVE ancestors(id, parent_id) AS (
                     SELECT id, parent_id 
