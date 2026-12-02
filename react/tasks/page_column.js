@@ -54,7 +54,7 @@ import TaskList from "./task_list";
                     {/* When the system needs to load missing children for a selected task, show a spinner. */}
                     {(
                         task === taskState.active_task &&
-                        task.num_children !== Object.keys(task.children).length
+                        task.children_to_load !== null
                     ) && (
                         <div key="spinner" className="loading-spinner"></div>
                     )}

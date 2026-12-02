@@ -170,7 +170,7 @@ import { runInAction } from "mobx";
         // supplied a nonzero num_children when the task was last loaded.
         const show_children_caret = (
             Object.keys(this.props.task.children).length > 0 ||
-            this.props.task.num_children > 0
+            this.props.task.children_to_load !== null
         );
 
         return (

@@ -111,6 +111,7 @@ class TaskState {
             // Connect the task to its parent.
             task.parent = parent_obj;
             parent_obj.children[task.id] = task;
+            parent_obj.children_to_load = null;
 
             // If this task happens to be the selected one, update our active_task pointer
             // to match the new object.
