@@ -111,6 +111,12 @@ class TaskState {
             // Connect the task to its parent.
             task.parent = parent_obj;
             parent_obj.children[task.id] = task;
+
+            // If this task happens to be the selected one, update our active_task pointer
+            // to match the new object.
+            if (task.id === this.active_task.id) {
+                this.active_task = task;
+            }
         }
 
         // If a starting task ID was precached, and we have that task available, switch to it now.
