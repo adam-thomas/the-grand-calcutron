@@ -12,7 +12,6 @@ import ContextMenus from './context_menus';
         return (<PageColumn task={task} key={"task_" + task.id} />);
     }
 
-
     render() {
         let task_columns = taskState.columns.map(this.renderColumn);
 

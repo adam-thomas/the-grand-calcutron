@@ -114,9 +114,12 @@ class TaskState {
             parent_obj.children_to_load = null;
 
             // If this task happens to be the selected one, update our active_task pointer
-            // to match the new object.
-            if (task.id === this.active_task.id) {
+            // to match the new object. Do the same with the active interaction.
+            if (this.active_task && task.id === this.active_task.id) {
                 this.active_task = task;
+            }
+            if (this.interaction.task && task.id === this.interaction.task.id) {
+                this.interaction.task = task;
             }
         }
 
