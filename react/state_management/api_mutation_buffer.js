@@ -15,7 +15,7 @@ const buffered_operations = observable({
 
 // Wait a certain amount of time (ms) between requests to
 // avoid churning the server.
-const cooldownTime = 100;
+const cooldownTime = 500;
 
 // Store whether a mutation is actively occurring.
 let mutationPromise = null;

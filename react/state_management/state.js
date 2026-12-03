@@ -83,9 +83,14 @@ class TaskState {
         const new_tasks_by_id = {};
         for (let task_data of Object.values(tasks)) {
             let task = this.tasks_by_id[task_data.id];
-            if (!task || !isBuffered(task)) {
+            
+            // Create a new task for the object if one of these apply:
+            //  * It's new - we don't recognise its ID.
+            //  * It's not being edited or interacted with.
+            if (!task || (!isBuffered(task) && task !== this.interaction.task)) {
                 task = new Task(task_data);
             }
+
             new_tasks_by_id[task.id] = task;
             this.tasks_by_id[task.id] = task;
         }
@@ -114,12 +119,9 @@ class TaskState {
             parent_obj.children_to_load = null;
 
             // If this task happens to be the selected one, update our active_task pointer
-            // to match the new object. Do the same with the active interaction.
+            // to match the new object.
             if (this.active_task && task.id === this.active_task.id) {
                 this.active_task = task;
-            }
-            if (this.interaction.task && task.id === this.interaction.task.id) {
-                this.interaction.task = task;
             }
         }
 
